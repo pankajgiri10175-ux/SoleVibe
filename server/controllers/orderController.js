@@ -31,8 +31,14 @@ const createOrder = async (req, res, next) => {
       if (mongoose.Types.ObjectId.isValid(productId)) {
         product = await Product.findById(productId);
       }
+
       if (!product) {
-        product = await Product.findOne({ $or: [{ slug: productId }, { _id: productId }] });
+        product = await Product.findOne({
+          $or: [
+            { slug: productId },
+            { _id: productId }
+          ]
+        });
       }
 
       if (!product) {
@@ -153,7 +159,7 @@ const getOrders = async (req, res, next) => {
 };
 
 // @desc    Get all orders (Admin)
-// @route   GET /api/orders/admin
+// @route   GET /api/orders/admin/all
 // @access  Private/Admin
 const getAllOrders = async (req, res, next) => {
   try {
