@@ -17,7 +17,7 @@ const errorMiddleware = require('./middleware/errorMiddleware');
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = express();
-const PORT = process.env.PORT || 5001; // Use environment variable or default to 5001
+const PORT = process.env.SERVER_PORT || 5001; // Use SERVER_PORT for backend (5001)
 
 // Middleware
 app.use(cors({
