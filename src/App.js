@@ -14,6 +14,7 @@ import OrderHistory from './components/OrderHistory';
 import Footer from './components/Footer';
 import Toast from './components/Toast';
 import authService from './services/authService';
+import orderService from './services/orderService';
 import './styles/fashion-overrides.css';
 
 function App() {
@@ -68,23 +69,46 @@ function App() {
     initializeApp();
   }, []);
 
-  const loadUserData = (userId) => {
-    // Load cart from localStorage (temporary storage)
+  const loadUserData = async (userId) => {
+    // Load cart from localStorage
     const savedCart = localStorage.getItem(`cart-${userId}`);
     if (savedCart) {
       setCart(JSON.parse(savedCart));
     }
     
-    // Load wishlist from localStorage (temporary storage)
+    // Load wishlist from localStorage
     const savedWishlist = localStorage.getItem(`wishlist-${userId}`);
     if (savedWishlist) {
       setWishlist(JSON.parse(savedWishlist));
     }
 
-    // Load orders from localStorage (temporary storage)
+    // Load orders from localStorage first
     const savedOrders = localStorage.getItem(`orders-${userId}`);
     if (savedOrders) {
-      setOrders(JSON.parse(savedOrders));
+      try {
+        setOrders(JSON.parse(savedOrders));
+      } catch (e) {
+        console.error('Error parsing saved orders:', e);
+      }
+    }
+
+    // Fetch latest orders from backend API
+    await fetchOrders(userId);
+  };
+
+  const fetchOrders = async (userId) => {
+    try {
+      const response = await orderService.getOrders();
+      if (response.success && response.data) {
+        const fetchedOrders = response.data.data || response.data || [];
+        setOrders(fetchedOrders);
+        const uid = userId || currentUser?.id;
+        if (uid) {
+          localStorage.setItem(`orders-${uid}`, JSON.stringify(fetchedOrders));
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to fetch orders from server:', err);
     }
   };
 
@@ -160,7 +184,83 @@ function App() {
   const handleRemoveFromCart = (itemId, itemSize) => {
     const updatedCart = cart.filter(item => !(item.id === itemId && item.size === itemSize));
     setCart(updatedCart);
-    localStorage.setItem(`cart-${currentUser.id}`, JSON.stringify(updatedCart));
+    if (currentUser?.id) {
+      localStorage.setItem(`cart-${currentUser.id}`, JSON.stringify(updatedCart));
+    }
+  };
+
+  const handleClearCart = () => {
+    setCart([]);
+    if (currentUser?.id) {
+      localStorage.removeItem(`cart-${currentUser.id}`);
+    }
+  };
+
+  const handleCheckout = async (checkoutDetails) => {
+    const { cart: checkoutCart, promoCode, subtotal, discount, shipping, total } = checkoutDetails;
+    
+    let createdOrder = null;
+
+    // 1. Send order to backend API
+    try {
+      const formattedItems = checkoutCart.map(item => ({
+        product: item._id || item.id,
+        name: item.name,
+        image: item.image,
+        price: item.price,
+        quantity: item.quantity,
+        size: item.size
+      }));
+
+      const response = await orderService.createOrder({
+        items: formattedItems,
+        promoCode,
+        shippingAddress: {
+          address: "Standard Shipping",
+          city: "Mumbai",
+          country: "India"
+        }
+      });
+
+      if (response.success && response.data) {
+        createdOrder = response.data;
+      }
+    } catch (error) {
+      console.warn('Backend order creation failed, creating local fallback order:', error);
+    }
+
+    // 2. Fallback local order if API creation failed or backend not reachable
+    if (!createdOrder) {
+      createdOrder = {
+        id: `ORD-${Date.now().toString().slice(-6)}`,
+        date: new Date().toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }),
+        createdAt: new Date().toISOString(),
+        items: checkoutCart.map(item => ({
+          name: item.name,
+          image: item.image,
+          price: item.price,
+          quantity: item.quantity,
+          size: item.size
+        })),
+        subtotal,
+        discount,
+        shipping,
+        total,
+        status: 'processing'
+      };
+    }
+
+    // 3. Update local orders state & storage
+    const updatedOrders = [createdOrder, ...orders];
+    setOrders(updatedOrders);
+    if (currentUser?.id) {
+      localStorage.setItem(`orders-${currentUser.id}`, JSON.stringify(updatedOrders));
+    }
+
+    // 4. Clear cart after successful checkout
+    handleClearCart();
+
+    return { success: true, order: createdOrder };
   };
 
   const handleAddToWishlist = (product) => {
@@ -186,7 +286,9 @@ function App() {
 
   const handlePageChange = (page) => {
     setCurrentPage(page);
-    if (page === 'men') {
+    if (page === 'orders') {
+      fetchOrders();
+    } else if (page === 'men') {
       setCategoryFilter('men');
       setCurrentPage('men');
     } else if (page === 'women') {
@@ -371,6 +473,8 @@ function App() {
           cart={cart}
           onUpdateCart={handleUpdateCart}
           onRemoveItem={handleRemoveFromCart}
+          onCheckout={handleCheckout}
+          onClearCart={handleClearCart}
           currentUser={currentUser}
           showToast={showToast}
         />

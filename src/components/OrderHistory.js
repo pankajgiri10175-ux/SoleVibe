@@ -59,77 +59,94 @@ function OrderHistory({ orders }) {
         </div>
 
         <div className="orders-list">
-          {orders.map((order, index) => (
-            <div
-              key={order.id}
-              className="order-card"
-              style={{ animationDelay: `${index * 0.1}s` }}
-            >
-              <div className="order-header">
-                <div className="order-info-left">
-                  <h3 className="headline-md">Order #{order.id}</h3>
-                  <span className="telemetry-label order-date">{order.date}</span>
-                </div>
-                <div className={`order-status status-${getStatusColor(order.status)}`}>
-                  <span className="status-icon">{getStatusIcon(order.status)}</span>
-                  <span className="telemetry-label">{order.status.toUpperCase()}</span>
-                </div>
-              </div>
+          {orders.map((order, index) => {
+            const orderId = order.id || (order._id ? `ORD-${order._id.slice(-6).toUpperCase()}` : `ORD-${index + 1}`);
+            const orderDate = order.date || (order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent');
+            const statusStr = (order.status || 'processing').toLowerCase();
+            const subtotalVal = order.subtotal || 0;
+            const discountVal = order.discount || 0;
+            const shippingVal = order.shipping || 0;
+            const totalVal = order.total !== undefined ? order.total : (subtotalVal - discountVal + shippingVal);
 
-              <div className="order-items">
-                {order.items.map((item, idx) => (
-                  <div key={idx} className="order-item">
-                    <div className="order-item-image">
-                      <img src={item.image} alt={item.name} />
-                    </div>
-                    <div className="order-item-details">
-                      <h4 className="body-md">{item.name}</h4>
-                      <div className="order-item-meta">
-                        <span className="telemetry-label">SIZE: US {item.size}</span>
-                        <span className="telemetry-label">QTY: {item.quantity}</span>
+            return (
+              <div
+                key={order._id || order.id || index}
+                className="order-card"
+                style={{ animationDelay: `${index * 0.1}s` }}
+              >
+                <div className="order-header">
+                  <div className="order-info-left">
+                    <h3 className="headline-md">Order #{orderId}</h3>
+                    <span className="telemetry-label order-date">{orderDate}</span>
+                  </div>
+                  <div className={`order-status status-${getStatusColor(statusStr)}`}>
+                    <span className="status-icon">{getStatusIcon(statusStr)}</span>
+                    <span className="telemetry-label">{statusStr.toUpperCase()}</span>
+                  </div>
+                </div>
+
+                <div className="order-items">
+                  {order.items && order.items.map((item, idx) => {
+                    const itemName = item.name || (item.product && item.product.name) || 'Product';
+                    const itemImage = item.image || (item.product && item.product.image) || '';
+                    const itemPrice = item.price || (item.product && item.product.price) || 0;
+                    const itemQty = item.quantity || 1;
+
+                    return (
+                      <div key={idx} className="order-item">
+                        <div className="order-item-image">
+                          {itemImage ? <img src={itemImage} alt={itemName} /> : <div className="no-img">👟</div>}
+                        </div>
+                        <div className="order-item-details">
+                          <h4 className="body-md">{itemName}</h4>
+                          <div className="order-item-meta">
+                            <span className="telemetry-label">SIZE: US {item.size || 'N/A'}</span>
+                            <span className="telemetry-label">QTY: {itemQty}</span>
+                          </div>
+                        </div>
+                        <div className="order-item-price">
+                          <span className="telemetry-metric">₹{(itemPrice * itemQty).toLocaleString()}</span>
+                        </div>
                       </div>
-                    </div>
-                    <div className="order-item-price">
-                      <span className="telemetry-metric">₹{(item.price * item.quantity).toLocaleString()}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="order-footer">
-                <div className="order-summary">
-                  <div className="summary-row">
-                    <span className="body-sm">Subtotal:</span>
-                    <span className="body-sm">₹{order.subtotal.toLocaleString()}</span>
-                  </div>
-                  {order.discount > 0 && (
-                    <div className="summary-row discount-row">
-                      <span className="body-sm">Discount:</span>
-                      <span className="body-sm">-₹{order.discount.toLocaleString()}</span>
-                    </div>
-                  )}
-                  <div className="summary-row">
-                    <span className="body-sm">Shipping:</span>
-                    <span className="body-sm">₹{order.shipping.toLocaleString()}</span>
-                  </div>
-                  <div className="summary-divider"></div>
-                  <div className="summary-row summary-total">
-                    <span className="headline-sm">Total:</span>
-                    <span className="order-total">₹{order.total.toLocaleString()}</span>
-                  </div>
+                    );
+                  })}
                 </div>
 
-                <div className="order-actions">
-                  <button className="btn-order-action btn-track">
-                    <span className="telemetry-label">TRACK ORDER</span>
-                  </button>
-                  <button className="btn-order-action btn-details">
-                    <span className="telemetry-label">VIEW DETAILS</span>
-                  </button>
+                <div className="order-footer">
+                  <div className="order-summary">
+                    <div className="summary-row">
+                      <span className="body-sm">Subtotal:</span>
+                      <span className="body-sm">₹{subtotalVal.toLocaleString()}</span>
+                    </div>
+                    {discountVal > 0 && (
+                      <div className="summary-row discount-row">
+                        <span className="body-sm">Discount:</span>
+                        <span className="body-sm">-₹{discountVal.toLocaleString()}</span>
+                      </div>
+                    )}
+                    <div className="summary-row">
+                      <span className="body-sm">Shipping:</span>
+                      <span className="body-sm">₹{shippingVal.toLocaleString()}</span>
+                    </div>
+                    <div className="summary-divider"></div>
+                    <div className="summary-row summary-total">
+                      <span className="headline-sm">Total:</span>
+                      <span className="order-total">₹{totalVal.toLocaleString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="order-actions">
+                    <button className="btn-order-action btn-track">
+                      <span className="telemetry-label">TRACK ORDER</span>
+                    </button>
+                    <button className="btn-order-action btn-details">
+                      <span className="telemetry-label">VIEW DETAILS</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

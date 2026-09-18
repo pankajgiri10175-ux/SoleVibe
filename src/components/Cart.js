@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import './Cart.css';
 
-function Cart({ cart, onUpdateCart, onRemoveItem, currentUser, showToast }) {
+function Cart({ cart, onUpdateCart, onRemoveItem, onCheckout, onClearCart, currentUser, showToast }) {
   const [promoCode, setPromoCode] = useState('');
   const [discount, setDiscount] = useState(0);
   const [promoApplied, setPromoApplied] = useState(false);
@@ -49,17 +49,52 @@ function Cart({ cart, onUpdateCart, onRemoveItem, currentUser, showToast }) {
     
     setIsCheckingOut(true);
     
-    // Simulate checkout processing
+    try {
+      if (onCheckout) {
+        const result = await onCheckout({
+          cart,
+          promoCode: promoApplied ? promoCode.toUpperCase() : null,
+          subtotal,
+          discount: discountAmount,
+          shipping,
+          total
+        });
+
+        if (result && result.success) {
+          setIsCheckingOut(false);
+          setCheckoutSuccess(true);
+          setPromoCode('');
+          setDiscount(0);
+          setPromoApplied(false);
+
+          if (showToast) {
+            showToast(`🎉 Checkout complete! Total: ₹${total.toLocaleString()}. Thank you ${currentUser?.name || ''}!`, 'success');
+          }
+
+          setTimeout(() => {
+            setCheckoutSuccess(false);
+          }, 2500);
+          return;
+        } else if (result && !result.success) {
+          setIsCheckingOut(false);
+          if (showToast) {
+            showToast(result.message || 'Checkout failed. Please try again.', 'error');
+          }
+          return;
+        }
+      }
+    } catch (err) {
+      console.error('Checkout error:', err);
+    }
+
+    // Fallback simulation
     setTimeout(() => {
       setIsCheckingOut(false);
       setCheckoutSuccess(true);
-      
-      // Show success message
+      if (onClearCart) onClearCart();
       if (showToast) {
-        showToast(`🎉 Checkout complete! Total: ₹${total.toLocaleString()}. Thank you ${currentUser.name}!`, 'success');
+        showToast(`🎉 Checkout complete! Total: ₹${total.toLocaleString()}. Thank you ${currentUser?.name || ''}!`, 'success');
       }
-      
-      // Reset success state
       setTimeout(() => {
         setCheckoutSuccess(false);
       }, 2000);
